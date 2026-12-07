@@ -4,6 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {pages, assets, csp, securityHeaders, cleanUrlForPage, routedPages} from './site-files.mjs';
 
+import {comingSoonMode,comingSoonPages,publicComingAssets,comingLegalDocument,comingNotFound,comingRoutes} from './coming-soon.mjs';
+const comingSoon=comingSoonMode(process.env.COMING_SOON_MODE);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const explicitProduction = process.argv.includes('--production');
 const explicitPreview = process.argv.includes('--preview');
@@ -13,6 +15,7 @@ const production = explicitProduction || vercelProduction;
 const release = JSON.parse(await readFile(resolve(root, 'config/release.json'), 'utf8'));
 let origin;
 if (production) {
+  if(comingSoon&&release.comingSoonApproved!==true)throw Error('Coming Soon : validation réelle du mode pré-lancement requise (comingSoonApproved).');
   const missing = ['publicationApproved', 'legalApproved', 'privacyApproved', 'brandUseApproved', 'diagnosticPrivacyApproved'].filter(key => release[key] !== true);
   if (missing.length) throw Error(`Publication bloquée : validations réelles manquantes dans config/release.json : ${missing.join(', ')}. Ne pas les activer sans preuve.`);
   const url = new URL(release.siteOrigin);
@@ -25,7 +28,7 @@ if (production) {
 
 // Prepare and validate all inputs before replacing the generated outputs.
 const output = new Map();
-const website = production ? JSON.stringify({
+const website = production ? JSON.stringify(comingSoon?{'@context':'https://schema.org','@type':'WebSite',name:'TheFounder',url:origin+'/',inLanguage:'fr-MA',description:'Une nouvelle approche du digital. Soyez informé du lancement de TheFounder.'}:{
   '@context':'https://schema.org',
   '@type':'WebSite',
   name:'TheFounder',
@@ -47,7 +50,10 @@ const website = production ? JSON.stringify({
 const hash = website ? createHash('sha256').update(website).digest('base64') : null;
 let policy = hash ? csp.replace("script-src 'self'", `script-src 'self' 'sha256-${hash}'`) : csp;
 for (const file of pages) {
-  let html = await readFile(resolve(root, file), 'utf8');
+  if(comingSoon&&!comingSoonPages.includes(file))continue;
+  let html = await readFile(resolve(root, comingSoon&&file==='index.html'?'coming-soon.html':file), 'utf8');
+  if(comingSoon&&['mentions-legales.html','confidentialite.html'].includes(file))html=comingLegalDocument(html,file);
+  if(comingSoon&&file==='404.html')html=comingNotFound(html);
   if (production) {
     if ((html.match(/<meta name="robots" content="noindex, nofollow">/g) || []).length !== 1 || /rel="canonical"/.test(html)) throw Error(`Métadonnées sources inattendues : ${file}.`);
     const path = cleanUrlForPage(file);
@@ -59,15 +65,22 @@ for (const file of pages) {
   }
   output.set(file, html);
 }
-for (const file of assets) output.set(file, await readFile(resolve(root, file)));
+for (const file of comingSoon?publicComingAssets(assets):assets) output.set(file, await readFile(resolve(root, file)));
 const intake = process.env.THEFOUNDER_INTAKE_URL || '';
 const siteKey = process.env.THEFOUNDER_TURNSTILE_SITE_KEY || '';
-if(production && (!intake.startsWith('https://') || !siteKey)) throw Error('Réception CRM : endpoint HTTPS et Turnstile requis.');
+if(production && !comingSoon && (!intake.startsWith('https://') || !siteKey)) throw Error('Réception CRM : endpoint HTTPS et Turnstile requis.');
 if(intake){const u=new URL(intake);if(u.username||u.password||u.search||u.hash||u.protocol!=='https:'||/localhost|127\.0\.0\.1/.test(u.hostname))throw Error('Endpoint public invalide');policy=policy.replace("connect-src 'self'", "connect-src 'self' "+u.origin);for(const [file,html] of output){if(file.endsWith('.html'))output.set(file,html.replace("connect-src 'self'", "connect-src 'self' "+u.origin));}}
 output.set('assets/diagnostic-config.js','window.TF_DIAGNOSTIC_CONFIG=Object.freeze('+JSON.stringify({intakeEndpoint:intake,turnstileSiteKey:siteKey})+');');
 
-output.set('robots.txt', production ? `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
-output.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${production ? pages.filter(x => x !== '404.html').map(x => `<url><loc>${origin}${cleanUrlForPage(x)}</loc></url>`).join('') : ''}</urlset>\n`);
+const waitlistEndpoint=process.env.THEFOUNDER_WAITLIST_URL||'',waitlistSiteKey=process.env.THEFOUNDER_WAITLIST_SITE_KEY||siteKey;
+if(comingSoon){
+ if(waitlistEndpoint){const u=new URL(waitlistEndpoint);const local=!production&&u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname);if((u.protocol!=='https:'&&!local)||u.username||u.password||u.search||u.hash)throw Error('Endpoint de liste d’attente invalide.');policy=policy.replace("connect-src 'self'","connect-src 'self' "+u.origin);for(const [file,html]of output)if(file.endsWith('.html'))output.set(file,html.replace("connect-src 'self'","connect-src 'self' "+u.origin));}
+ if(production&&(!waitlistEndpoint.startsWith('https://')||!waitlistSiteKey||waitlistSiteKey.startsWith('1x000')))throw Error('Coming Soon : endpoint et Turnstile de production requis.');
+ output.delete('assets/diagnostic-config.js');
+ output.set('assets/coming-soon-config.js','window.TF_COMING_SOON_CONFIG=Object.freeze('+JSON.stringify({waitlistEndpoint,turnstileSiteKey:waitlistSiteKey})+');');
+}
+output.set('robots.txt', production ? `User-agent: *\nAllow: /\n${comingSoon?'Disallow: /crm\nDisallow: /api\nDisallow: /admin\n':''}Sitemap: ${origin}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
+output.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${production ? pages.filter(x => x !== '404.html'&&(!comingSoon||comingSoonPages.includes(x))).map(x => `<url><loc>${origin}${cleanUrlForPage(x)}</loc></url>`).join('') : ''}</urlset>\n`);
 const headers = {...securityHeaders, 'Content-Security-Policy':policy, ...(production ? {'Strict-Transport-Security':'max-age=31536000'} : {'X-Robots-Tag':'noindex, nofollow'})};
 
 // Never delete through a junction/symlink, or outside this repository.
@@ -94,25 +107,26 @@ for (const [file, data] of output) {
   }
 }
 await writeFile(resolve(dist, '_headers'), '/*\n'+Object.entries(headers).map(([key, value]) => `  ${key}: ${value}`).join('\n')+'\n');
-const manifest = {mode:production ? 'production' : 'preview', files:[...output.keys(), '_headers'], headers};
+const manifest = {comingSoon,mode:production ? 'production' : 'preview', files:[...output.keys(), '_headers'], headers};
 await writeFile(resolve(dist, 'build-manifest.json'), JSON.stringify(manifest, null, 2)+'\n');
 // _headers is useful for portable exports but is not interpreted by Vercel.
 // Build Output API v3 supplies the effective mode-dependent HTTP policy.
 // Vercel Build Output API : anciennes adresses redirigées, nouvelles adresses réécrites.
 const cleanRedirects = [
   {src:'^/index\\.html$', status:308, headers:{Location:'/'}},
-  ...routedPages.map(file => ({
+  ...routedPages.filter(file=>!comingSoon||comingSoonPages.includes(file)).map(file => ({
     src:'^/'+file.replace('.', '\\.')+'$',status:308,
     headers:{Location:cleanUrlForPage(file)}
   })),
-  ...routedPages.map(file => ({
+  ...routedPages.filter(file=>!comingSoon||comingSoonPages.includes(file)).map(file => ({
     src:'^'+cleanUrlForPage(file)+'/$',status:308,
     headers:{Location:cleanUrlForPage(file)}
   }))
 ];
-const cleanRewrites = routedPages.map(file => ({src:'^'+cleanUrlForPage(file)+'$',dest:'/'+file}));
+const cleanRewrites = routedPages.filter(file=>!comingSoon||comingSoonPages.includes(file)).map(file => ({src:'^'+cleanUrlForPage(file)+'$',dest:'/'+file}));
 const config = {version:3, routes:[
   {src:'/(.*)', headers, continue:true},
+  ...(comingSoon?comingRoutes(routedPages,cleanUrlForPage):[]),
   ...cleanRedirects,
   {src:'/404\\.html', dest:'/404.html', status:404, headers:{'X-Robots-Tag':'noindex, follow'}},
   {handle:'filesystem'},

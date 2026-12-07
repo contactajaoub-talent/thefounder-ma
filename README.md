@@ -1,5 +1,7 @@
 # TheFounder.ma — préparation de la production (PR #3)
 
+Le nouveau mode pré-lancement réversible et ses variables sont documentés dans [docs/COMING_SOON.md](docs/COMING_SOON.md). La branche dédiée n’active ni ne publie ce mode en production.
+
 Reprise du kit fourni et de la branche `refonte/thefounder-v2`, le 24 novembre 2026. L’accueil statique existant et son identité sont conservés. La production reste sur l’ancienne version tant que les validations ci-dessous manquent. Ne pas supprimer `archive/ancienne-version`.
 
 ## Prévisualiser
