@@ -5,17 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
-    "test": "node --test tests/homepage.test.mjs tests/site.test.mjs tests/server.test.mjs tests/preloader.test.mjs",
+    "test": "node --test tests/homepage.test.mjs tests/site.test.mjs tests/server.test.mjs tests/preloader.test.mjs tests/coming-soon.test.mjs",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/dev-server.mjs --dist",
     "build:production": "node scripts/build.mjs --production",
     "test:browser": "node tests/browser.mjs",
     "test:preloader": "node tests/preloader.browser.mjs",
     "test:link-icons": "node tests/link-icons.browser.mjs",
-    "test:diagnostic": "node tests/diagnostic.browser.mjs"
+    "test:diagnostic": "node tests/diagnostic.browser.mjs",
+    "lint": "eslint assets/coming-soon.js scripts/coming-soon.mjs"
   },
   "devDependencies": {
     "axe-core": "4.11.0",
+    "eslint": "10.16.0",
     "playwright": "1.62.1"
   }
 }

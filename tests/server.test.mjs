@@ -11,7 +11,7 @@ const root=fileURLToPath(new URL('..',import.meta.url));
 test('SEO de production et retour en preview sur fixture isolée, sans autorisation réelle ni déploiement',async()=>{
   const fixture=await mkdtemp(join(tmpdir(),'thefounder-qa-'));
   try{
-    for(const file of [...pages,...assets,'package.json','scripts/build.mjs','scripts/site-files.mjs']){
+    for(const file of [...pages,...assets,'package.json','scripts/build.mjs','scripts/site-files.mjs','scripts/coming-soon.mjs']){
       await mkdir(dirname(resolve(fixture,file)),{recursive:true});await copyFile(resolve(root,file),resolve(fixture,file));
     }
     await mkdir(resolve(fixture,'config'),{recursive:true});
