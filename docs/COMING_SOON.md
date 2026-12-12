@@ -1,6 +1,6 @@
 # Mode pré-lancement TheFounder
 
-Branche : `feat/coming-soon`. Le site vitrine et son preloader restent conservés. Aucun basculement de production n’est effectué par cette branche.
+Le site vitrine et son preloader restent conservés. La publication et les corrections ciblées sont explicitement autorisées le 12 décembre 2026 : voir [la configuration Production et la procédure de retour](COMING_SOON_PRODUCTION.md).
 
 ## Fonctionnement
 
@@ -26,7 +26,7 @@ La clé privée Turnstile, le secret HMAC et la clé Supabase privilégiée rest
 1. Valider la page, les textes, la collecte et la notice de confidentialité. Les formalités CNDP restent à traiter par l’éditeur ; aucune conformité ou exemption n’est présumée.
 2. Suivre `docs/COMING_SOON_WAITLIST.md` dans le dépôt local du CRM : migration additive, Edge Function, secrets serveur, purge et Preview CRM. Garder la collecte fermée durant la préparation.
 3. Faire une recette du parcours complet avec une origine Preview explicitement autorisée, une vraie clé Turnstile et un environnement de test autorisé. Les tests locaux fournis ont déjà réalisé le parcours avec Supabase local ; ils ne prouvent pas un enregistrement depuis le domaine de production.
-4. Après accord explicite de publication, enregistrer la validation dans `config/release.json` (`comingSoonApproved`). Cette protection demeure `false` dans le livrable. Ne pas la contourner avec une valeur d’environnement ou une commande alternative.
+4. Après accord explicite de publication, enregistrer la validation dans `config/release.json` (`comingSoonApproved`). L'accord du 12 décembre 2026 permet désormais de la positionner à `true`. Ne pas la contourner avec une valeur d’environnement ou une commande alternative.
 5. Configurer les trois variables ci-dessus dans l’environnement Production du **projet existant** `thefounder-ma-pcwy`. Ouvrir le gateway et l’Edge Function uniquement lorsque les contrôles sont terminés.
 6. Exécuter `npm ci`, `npm run lint`, `npm test`, puis `npm run build:production`. Contrôler les 17 fichiers publics et le manifeste, les redirections, le sitemap et l’absence de secrets.
 7. Publier après autorisation, puis vérifier `https://thefounder.ma` et `https://www.thefounder.ma`, et une inscription réelle expressément autorisée, son apparition dans le CRM et son nettoyage.
